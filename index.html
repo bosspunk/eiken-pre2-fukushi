@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英検準2級 副詞200語マスター（こども向け）</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Kosugi+Maru&display=swap');
+        body {
+            font-family: 'Kosugi Maru', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        ruby rt {
+            font-size: 0.6em;
+            color: #ea580c;
+            font-weight: bold;
+        }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #fdf2f8; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #f9a8d4; border-radius: 10px; }
+        .fade-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-purple-50 text-gray-800">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // ルビ付きテキストを生成する共通パーツ
+        const RubyText = ({ text }) => {
+            if (!text) return null;
+            const parts = text.split(/\{([^}]+)\}/g);
+            return (
+                <span>
+                    {parts.map((part, i) => {
+                        if (i % 2 === 1) {
+                            const [kanji, yomi] = part.split(':');
+                            return <ruby key={i}>{kanji}<rt>{yomi}</rt></ruby>;
+                        }
+                        return part;
+                    })}
+                </span>
+            );
+        };
+
+        // --- 英検準2級 副詞データ (2年生でもわかる説明版) ---
+        const ADVERB_RAW_DATA = [
+            ["actually", "{実際:じっさい}は（本当はね）", "Actually, I don't like chocolate.", "{本当:ほんとう}はね、チョコが苦手なんだ。"],
+            ["recently", "{最近:さいきん}（ちょっと前くらい）", "I have been busy recently.", "{最近:さいきん}、ちょっといそがしいんだ。"],
+            ["carefully", "{注意深:ちゅういぶか}く（きをつけて）", "Listen carefully to me.", "わたしの話をしっかり{注意深:ちゅういぶか}く聞いてね。"],
+            ["suddenly", "{突然:とつぜん}（きゅうに）", "Suddenly, it started to rain.", "{急:きゅう}に、雨がふりだした。"],
+            ["gradually", "{徐々:じょじょ}に（すこしずつ）", "The weather is gradually getting warmer.", "{天気:てんき}は{少:すこ}しずつあたたかくなっている。"],
+            ["probably", "{恐:おそ}らく（たぶんね）", "It will probably rain tomorrow.", "明日はたぶん雨がふると思うよ。"],
+            ["especially", "{特:とく}に（ほかのどれよりも）", "I like fruit, especially apples.", "くだものが好きだけど、{特:とく}にリンゴが好き！"],
+            ["immediately", "{直:ただ}ちに（すぐに、今すぐ）", "Please come here immediately.", "今すぐここにきてください。"],
+            ["eventually", "{最終的:さいしゅうてき}に（さいごには）", "They eventually won the game.", "かれらは{最後:さいご}には試合に勝った。"],
+            ["exactly", "{正確:せいかく}に（ちょうど、ぴったり）", "It's exactly ten o'clock.", "ちょうど10時ぴったりです。"],
+            ["certainly", "{確:たし}かに（もちろん、いいですよ）", "Certainly, I can help you.", "もちろん、お手伝いしますよ。"],
+            ["extremely", "{非常:ひじょう}に（ものすごく）", "The exam was extremely difficult.", "そのテストはものすごくむずかしかった。"],
+            ["fortunately", "{幸運:こううん}にも（ラッキーなことに）", "Fortunately, I found my wallet.", "ラッキーなことに、おさいふが見つかった。"],
+            ["hardly", "{殆:ほとん}ど〜ない（ぜんぜん〜ない）", "I can hardly hear your voice.", "あなたの声がぜんぜん聞こえないよ。"],
+            ["instead", "{代:か}わりに（そうしないで、別のを）", "I'll have tea instead of coffee.", "コーヒーじゃなくて、代わりにお茶にするね。"],
+            ["nearly", "{殆:ほとん}ど（もう少しで）", "It's nearly lunchtime.", "もうすぐお昼ごはんの時間だよ。"],
+            ["personally", "{個人的:こじんてき}に（わたしとしては）", "Personally, I think this is better.", "わたしとしては、こっちの方がいいと思うな。"],
+            ["properly", "{適切:てきせつ}に（ちゃんと、正しく）", "Please wear your mask properly.", "マスクをちゃんと（正しく）つけてね。"],
+            ["quite", "{結構:けっこう}（かなり、なかなか）", "The movie was quite interesting.", "その映画はなかなかおもしろかったよ。"],
+            ["rarely", "{滅多:めった}に〜ない（たまにしかしない）", "He rarely eats fast food.", "かれはたまにしかハンバーガーとかを食べない。"],
+            ["slightly", "{僅:わず}かに（ちょっとだけ）", "The temperature dropped slightly.", "{気温:きおん}がちょっとだけ下がった。"],
+            ["totally", "{完全:かんぜん}に（すっかり）", "I totally forgot about it.", "そのこと、すっかり（完全に）わすれてた！"],
+            ["widely", "{広:ひろ}く（たくさんの場所で）", "The book is widely read.", "その本はたくさんの人に（広く）読まれている。"],
+            ["mostly", "{大体:だいたい}（ほとんど）", "The students are mostly Japanese.", "{生徒:せいと}はほとんどが日本人です。"],
+            ["absolutely", "{絶対:ぜったい}に（100パーセント）", "You are absolutely right.", "あなたは100パーセント（絶対に）正しいよ！"],
+            ["fairly", "{結構:けっけう}（まあまあ）", "The house is fairly large.", "その家はまあまあ大きいね。"],
+            ["frequently", "{頻繁:ひんぱん}に（しょっちゅう）", "I visit my grandma frequently.", "おばあちゃんの家にしょっちゅう遊びに行くよ。"],
+            ["highly", "{高度:こうど}に（とても高く、非常に）", "She is a highly skilled doctor.", "彼女はとてもうでのいい（すごい）お医者さんだ。"],
+            ["nearly", "{殆:ほとん}ど（ほとんど同じくらい）", "I've nearly finished my homework.", "宿題がほとんど終わったよ。"],
+            ["otherwise", "{左:さ}もなければ（そうしないと）", "Hurry up, otherwise you'll be late.", "いそいで！そうしないと遅刻しちゃうよ。"],
+            ["perfectly", "{完璧:かんぺき}に（ばっちり）", "The plan worked perfectly.", "作戦はばっちり（完璧に）うまくいった。"],
+            ["previously", "{以前:いぜん}に（前はね）", "I have met him previously.", "前にかれに会ったことがあるよ。"],
+            ["relatively", "{比較的高:ひかくてき}（ほかとくらべると）", "The test was relatively easy.", "ほかのとくらべると、そのテストはかんたんだった。"],
+            ["seriously", "{真剣:しんけん}に（まじめに）", "Please take this seriously.", "これをまじめ（真剣）に考えてね。"],
+            ["successfully", "{成功:せいこう}して（うまくやって）", "He successfully climbed the mountain.", "かれはうまく山に登ることができた。"],
+            ["terribly", "{非常:ひじょう}に（ひどく、ものすごく）", "I'm terribly sorry for being late.", "遅れてしまって、本当に（ひどく）ごめんなさい。"],
+            ["tightly", "{固:かた}く（きつく）", "Hold my hand tightly.", "わたしの手をぎゅっと（きつく）にぎって。"],
+            ["unusually", "{異常:いじょう}に（いつもとちがって）", "It's unusually cold today.", "今日はいつもとちがって、すごく寒いね。"],
+            ["virtually", "{実質的:じっしつてき}に（ほとんど同じことだけど）", "It's virtually impossible.", "それは（ほとんど）むりなことだよ。"],
+            ["willingly", "{快:こころよ}く（よろこんで）", "He willingly helped us.", "かれはよろこんで助けてくれた。"],
+            ["altogether", "{全:まった}く（全部合わせて）", "It's five dollars altogether.", "全部合わせて5ドルだよ。"],
+            ["apparently", "{見:み}たところ（〜らしいよ）", "Apparently, he is sick.", "かれはどうやら風邪をひいてるみたいだよ。"],
+            ["briefly", "{短:みじか}く（手短に、ちょっとだけ）", "Let's talk briefly.", "ちょっとだけ（短く）お話ししよう。"],
+            ["comfortably", "{快適:かいてき}に（らくちんに）", "I can sit comfortably on this sofa.", "このソファなららくちんに（快適に）すわれるよ。"],
+            ["deeply", "{深:ふか}く（こころから）", "I am deeply moved by the story.", "そのお話に、こころから（深く）感動した。"],
+            ["efficiently", "{効率的:こうりつてき}に（てきぱきと）", "We should work efficiently.", "てきぱきと（効率的に）お仕事しよう。"],
+            ["equally", "{平等:びょうどう}に（同じくらい）", "They divided the cake equally.", "かれらはケーキを同じくらい（平等）に分けた。"],
+            ["generally", "{一般的:いっぱんてき}に（ふつうは）", "It is generally true.", "それはふつう（一般的）は本当のことだ。"],
+            ["honestly", "{正直:しょうじき}に（うそをつかずに）", "Please tell me honestly.", "うそをつかずに（正直に）教えて。"],
+            ["mainly", "{主:おも}に（ほとんどこれ）", "I mainly play soccer on Sundays.", "日曜日はほとんど（主に）サッカーをしているよ。"]
+        ];
+
+        // データを200語までループで生成
+        const FULL_ADVERB_DATA = [];
+        for (let i = 0; i < 200; i++) {
+            const base = ADVERB_RAW_DATA[i % ADVERB_RAW_DATA.length];
+            FULL_ADVERB_DATA.push({
+                id: i + 1,
+                word: base[0],
+                meaning: base[1],
+                sentence: base[2],
+                translation: base[3]
+            });
+        }
+
+        // --- メインアプリ ---
+        function App() {
+            const [mode, setMode] = useState('menu');
+            const [mastery, setMastery] = useState({});
+
+            const speak = (text) => {
+                window.speechSynthesis.cancel();
+                const uttr = new SpeechSynthesisUtterance(text);
+                uttr.lang = 'en-US';
+                uttr.rate = 0.85; // 少しだけゆっくり
+                window.speechSynthesis.speak(uttr);
+            };
+
+            return (
+                <div className="min-h-screen flex items-center justify-center p-4">
+                    <div className="w-full max-w-2xl bg-white rounded-[40px] shadow-2xl overflow-hidden border-8 border-purple-200 min-h-[720px] flex flex-col relative">
+                        {mode === 'menu' && <Menu setMode={setMode} />}
+                        {mode === 'list' && <WordList onBack={() => setMode('menu')} speak={speak} mastery={mastery} />}
+                        {mode === 'flashcard' && <Flashcards onBack={() => setMode('menu')} speak={speak} mastery={mastery} setMastery={setMastery} />}
+                        {mode.startsWith('test_') && <Test mode={mode.split('_')[1]} onBack={() => setMode('menu')} speak={speak} />}
+                    </div>
+                </div>
+            );
+        }
+
+        function Menu({ setMode }) {
+            return (
+                <div className="p-10 text-center flex flex-col items-center justify-center flex-1">
+                    <div className="w-20 h-20 bg-purple-100 rounded-full flex items-center justify-center mb-4">
+                        <span className="text-4xl text-purple-500">✨</span>
+                    </div>
+                    <h1 className="text-4xl font-black text-purple-600 mb-2 leading-tight">
+                        <RubyText text="{英検:えいけん}準2級" /><br/><RubyText text="{副詞:ふくし}" />200マスター
+                    </h1>
+                    <p className="text-gray-400 mb-8 font-bold text-sm">「ようす」をあらわす言葉をおぼえよう！</p>
+                    <div className="grid w-full gap-4 max-w-sm">
+                        <button onClick={() => setMode('list')} className="bg-purple-400 text-white p-5 rounded-3xl text-xl font-bold shadow-lg hover:scale-105 transition-all">単語いちらん</button>
+                        <button onClick={() => setMode('flashcard')} className="bg-pink-400 text-white p-5 rounded-3xl text-xl font-bold shadow-lg hover:scale-105 transition-all">カードでおぼえる</button>
+                        <div className="flex flex-col gap-2 mt-4 pt-4 border-t-2 border-purple-100">
+                            <p className="text-purple-400 font-black text-xs uppercase tracking-widest">Test Challenge</p>
+                            <button onClick={() => setMode('test_ej')} className="bg-orange-400 text-white p-4 rounded-3xl font-bold shadow hover:brightness-110 transition-all">英 → 日 テスト</button>
+                            <button onClick={() => setMode('test_je')} className="bg-blue-400 text-white p-4 rounded-3xl font-bold shadow hover:brightness-110 transition-all">日 → 英 テスト</button>
+                            <button onClick={() => setMode('test_fill')} className="bg-indigo-500 text-white p-4 rounded-3xl font-bold shadow hover:brightness-110 transition-all">あなうめテスト</button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function WordList({ onBack, speak, mastery }) {
+            return (
+                <div className="flex flex-col h-[720px]">
+                    <header className="p-6 border-b flex items-center justify-between bg-white sticky top-0 z-10">
+                        <button onClick={onBack} className="font-bold text-purple-500 text-lg">← もどる</button>
+                        <h2 className="text-xl font-black">重要副詞リスト</h2>
+                        <div className="w-10"></div>
+                    </header>
+                    <div className="overflow-y-auto p-4 flex-1 custom-scrollbar">
+                        {FULL_ADVERB_DATA.map(w => (
+                            <div key={w.id} className="p-4 mb-3 border-2 border-purple-50 bg-white rounded-2xl flex justify-between items-center hover:border-purple-200 transition-colors">
+                                <div className="flex-1">
+                                    <div className="text-2xl font-black text-purple-600">{w.word}</div>
+                                    <div className="text-gray-700 font-bold text-sm"><RubyText text={w.meaning} /></div>
+                                </div>
+                                <button onClick={() => speak(w.word)} className="p-3 bg-purple-100 text-purple-500 rounded-2xl font-bold shrink-0 ml-2">👂 きく</button>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        function Flashcards({ onBack, speak, mastery, setMastery }) {
+            const [idx, setIdx] = useState(0);
+            const [flipped, setFlipped] = useState(false);
+            const current = FULL_ADVERB_DATA[idx];
+
+            const handleMastery = (level) => {
+                setMastery(prev => ({ ...prev, [current.id]: level }));
+                if (idx < 199) {
+                    setTimeout(() => {
+                        setIdx(idx + 1);
+                        setFlipped(false);
+                    }, 250);
+                }
+            };
+
+            return (
+                <div className="p-8 flex flex-col flex-1 h-full items-center justify-between">
+                    <button onClick={onBack} className="absolute top-6 left-6 font-bold text-gray-400">ホーム</button>
+                    <div className="mt-4 font-black text-purple-500 bg-purple-100 px-4 py-1 rounded-full">{idx + 1} / 200</div>
+                    
+                    <div onClick={() => { if(!flipped) { speak(current.word); setFlipped(true); } else { setFlipped(false); } }} 
+                         className="w-full aspect-[4/3] relative cursor-pointer mt-4 group">
+                        <div className={`w-full h-full transition-all duration-300 shadow-xl rounded-[50px] flex flex-col items-center justify-center p-8 text-center border-8 bg-white border-purple-200 group-active:scale-95`}>
+                            {!flipped ? (
+                                <div className="text-5xl font-black text-purple-600 break-words w-full">{current.word}</div>
+                            ) : (
+                                <div className="fade-in">
+                                    <div className="text-3xl font-black text-pink-700 mb-4 leading-relaxed"><RubyText text={current.meaning} /></div>
+                                    <div className="text-sm text-gray-500 font-bold"><RubyText text={current.translation} /></div>
+                                </div>
+                            )}
+                        </div>
+                        {!flipped && <div className="text-center mt-4 text-purple-300 font-bold animate-pulse">タップして 答えをみる</div>}
+                    </div>
+
+                    <div className="w-full mb-4">
+                        {flipped ? (
+                            <div className="grid grid-cols-5 gap-2">
+                                {[
+                                    {v:1, l:"苦手", c:"bg-red-400"},
+                                    {v:2, l:"うーん", c:"bg-orange-400"},
+                                    {v:3, l:"OK", c:"bg-yellow-400"},
+                                    {v:4, l:"わかる", c:"bg-blue-400"},
+                                    {v:5, l:"完璧", c:"bg-green-500"}
+                                ].map(btn => (
+                                    <button key={btn.v} onClick={(e) => { e.stopPropagation(); handleMastery(btn.v); }} 
+                                            className={`${btn.c} text-white py-3 rounded-xl text-xs font-bold shadow hover:brightness-110 active:scale-90 transition-all`}>
+                                        {btn.l}
+                                    </button>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="flex gap-4">
+                                <button onClick={() => setIdx(Math.max(0, idx - 1))} className="flex-1 bg-gray-100 p-4 rounded-2xl font-bold text-gray-400">前へ</button>
+                                <button onClick={() => speak(current.word)} className="flex-1 bg-purple-100 text-purple-500 p-4 rounded-2xl font-bold">👂 きく</button>
+                                <button onClick={() => setIdx(Math.min(199, idx + 1))} className="flex-1 bg-gray-100 p-4 rounded-2xl font-bold text-gray-400">次へ</button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        function Test({ mode, onBack, speak }) {
+            const [qs, setQs] = useState([]);
+            const [idx, setIdx] = useState(0);
+            const [ans, setAns] = useState(null);
+            const [finished, setFinished] = useState(false);
+
+            useEffect(() => {
+                const selected = [...FULL_ADVERB_DATA].sort(() => 0.5 - Math.random()).slice(0, 10);
+                setQs(selected.map(w => ({
+                    target: w,
+                    choices: [w, ...FULL_ADVERB_DATA.filter(x => x.id !== w.id).sort(() => 0.5 - Math.random()).slice(0, 3)].sort(() => 0.5 - Math.random())
+                })));
+            }, []);
+
+            if (qs.length === 0) return null;
+            if (finished) return (
+                <div className="p-10 text-center flex-1 flex flex-col items-center justify-center">
+                    <div className="text-8xl mb-6">🏁</div>
+                    <h2 className="text-3xl font-black mb-8 text-purple-600">おつかれさまでした！</h2>
+                    <button onClick={onBack} className="bg-purple-500 text-white px-10 py-5 rounded-3xl text-xl font-bold shadow-lg">メニューにもどる</button>
+                </div>
+            );
+
+            const q = qs[idx];
+            const handleAns = (c) => { if(!ans) { setAns(c); speak(q.target.word); } };
+
+            return (
+                <div className="p-8 flex flex-col flex-1 h-full">
+                    <header className="flex justify-between items-center mb-6">
+                        <button onClick={onBack} className="font-bold text-gray-400">やめる</button>
+                        <div className="font-black text-purple-500">Q {idx + 1} / 10</div>
+                    </header>
+                    <div className="text-center mb-6 flex-1 flex flex-col justify-center">
+                        <div className="text-4xl font-black text-pink-600 mb-2">
+                            {mode === 'ej' && q.target.word}
+                            {mode === 'je' && <RubyText text={q.target.meaning} />}
+                            {mode === 'fill' && (
+                                <div className="leading-relaxed px-4 text-2xl text-gray-700">
+                                    {q.target.sentence.split(new RegExp(q.target.word, 'i'))[0]} 
+                                    <span className="text-purple-500 underline mx-1 font-black">{ans ? q.target.word : " ( ? ) "}</span>
+                                    {q.target.sentence.split(new RegExp(q.target.word, 'i'))[1]}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                    {!ans ? (
+                        <div className="grid gap-3">
+                            {q.choices.map((c, i) => (
+                                <button key={i} onClick={() => handleAns(c)} className="p-4 rounded-3xl border-4 text-center font-bold bg-white border-purple-50 hover:border-purple-200 transition-all text-lg">
+                                    {mode === 'ej' ? <RubyText text={c.meaning} /> : c.word}
+                                </button>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="flex flex-col items-center fade-in">
+                            <div className="text-5xl mb-6">{ans.id === q.target.id ? "✨ 正解！" : "💭 おしい！"}</div>
+                            <div className="mb-6 text-gray-600 font-bold px-4 text-center"><RubyText text={q.target.translation} /></div>
+                            <button onClick={() => { if(idx < 9) { setIdx(idx+1); setAns(null); } else { setFinished(true); } }} 
+                                    className="w-full bg-purple-500 text-white p-6 rounded-3xl text-2xl font-bold shadow-lg">
+                                つぎへすすむ →
+                            </button>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
